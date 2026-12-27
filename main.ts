@@ -22,7 +22,9 @@
 //      is a certain cost (fees + slippage + impact); a tilt that flips
 //      every few bars pays it repeatedly for noise.
 //   4. One hard risk rule between rotations: a symbol down 6%+ in 3 hours
-//      is sold in full immediately, whatever the schedule says.
+//      is sold in full immediately, whatever the schedule says, and the
+//      mid-cycle top-up must not buy it back off the stale pre-crash
+//      target; only the next rotation's fresh target may re-enter it.
 //
 // Deterministic: only past bars, no clock, no randomness, no network.
 
@@ -158,6 +160,13 @@ await runBars({
       if (r3 !== null && r3 <= CRASH_3H) {
         orders.push({ side: 'sell', symbol, qty: pos.qty, max_slippage_bps: MAX_SLIPPAGE_BPS });
         exiting.add(symbol);
+        // The mid-cycle top-up re-checks the last rotation's targets with
+        // no new signal, so a crash-exited symbol would look like a gap
+        // (current weight 0 vs its old target) and be bought straight
+        // back. Zero its remembered target: only the next scheduled
+        // rotation, which recomputes targets from fresh bars, may
+        // re-enter it.
+        if (lastTarget) lastTarget.set(symbol, 0);
       }
     }
 
